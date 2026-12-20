@@ -9,17 +9,19 @@ export const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); re
 const dayEnd = t => { const d = new Date(t); d.setHours(24, 0, 0, 0); return d.getTime(); };
 export const isLearned = c => c.s >= 21;   // would be remembered for about 3 weeks
 
-const pack = (c, first, now) => ({ due: +c.due, s: +c.stability.toFixed(4), d: +c.difficulty.toFixed(4), r: c.reps, l: c.lapses, st: c.state, last: +c.last_review, first, u: now });
+const pack = (c, first, now, g) => ({ due: +c.due, s: +c.stability.toFixed(4), d: +c.difficulty.toFixed(4), r: c.reps, l: c.lapses, st: c.state, last: +c.last_review, first, u: now, g });
 const unpack = c => ({ ...createEmptyCard(new Date(c.first)), due: new Date(c.due), stability: c.s, difficulty: c.d, reps: c.r, lapses: c.l, state: c.st, last_review: new Date(c.last) });
 
 export function review(state, id, grade, now = Date.now(), ms = 0) {
   const old = state.cards[id];
   const card = old ? unpack(old) : createEmptyCard(new Date(now));
   const next = scheduler.next(card, new Date(now), GRADE[grade]).card;
-  state.cards[id] = pack(next, old ? old.first : now, now);
+  state.cards[id] = pack(next, old ? old.first : now, now, GRADE[grade]);
   state.log.push([now, id, GRADE[grade], ms]);
   return state.cards[id];
 }
+
+export const vocabId = w => 'v:' + w.id.slice(2);
 
 // My own words are ready to practise once they have a meaning.
 export const myWords = state => Object.values(state.my).filter(w => !w.del);
@@ -27,7 +29,11 @@ export const ready = w => Boolean(w.en || w.de);
 export function allWords(state, words) {
   const mine = myWords(state);
   const have = new Set(mine.map(w => w.id));
-  return [...mine, ...words.filter(w => !have.has(w.id))];
+  // Harder words (set c1) are first learned in Vocabulary and turn up as sentences from the next day on.
+  const today = dayStart(Date.now());
+  const met = w => { const c = state.cards[vocabId(w)]; return c && c.first < today; };
+  const rest = words.filter(w => !have.has(w.id));
+  return [...mine, ...rest.filter(w => w.set === 'c1' && (met(w) || state.cards[w.id])), ...rest.filter(w => w.set !== 'c1')];
 }
 
 // Fewer or no new words when reviews pile up.
@@ -69,4 +75,80 @@ export function stats(state, words, now = Date.now()) {
     today: days[dayStart(now)] || 0, days,
     rate: month.length ? Math.round(100 * month.filter(l => l[2] > 1).length / month.length) : null,
   };
+}
+
+// ---------- The other parts of the app ----------
+// The first letter of an id says where it belongs.
+export const PART = { w: 'sentences', v: 'vocab', g: 'grammar', k: 'conj', r: 'sound' };
+export function todayByPart(state, now = Date.now()) {
+  const out = { sentences: 0, vocab: 0, grammar: 0, conj: 0, sound: 0 }, start = dayStart(now);
+  for (const [t, id] of state.log) if (t >= start && PART[id[0]]) out[PART[id[0]]]++;
+  return out;
+}
+
+// Days in a row with at least one answer. Today doesn't break the streak until it's over.
+export function streak(state, now = Date.now()) {
+  const days = new Set(state.log.map(l => dayStart(l[0])));
+  const before = t => { const d = new Date(t); d.setDate(d.getDate() - 1); return d.getTime(); };
+  const run = t => { let n = 0; while (days.has(t)) { n++; t = before(t); } return n; };
+  const today = dayStart(now);
+  let best = 0;
+  for (const d of days) { const next = new Date(d); next.setDate(next.getDate() + 1); if (!days.has(next.getTime())) best = Math.max(best, run(d)); }
+  return { now: run(days.has(today) ? today : before(today)), best, today: days.has(today) };
+}
+
+const isDue = (state, id, now) => state.cards[id] && state.cards[id].due < dayEnd(now);
+export function shuffle(list, rnd = Math.random) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+export function planVocab(state, words, now = Date.now(), size = 10) {
+  const c1 = words.filter(w => w.set === 'c1');
+  return { fresh: c1.filter(w => !state.cards[vocabId(w)]).slice(0, size), due: c1.filter(w => isDue(state, vocabId(w), now)).slice(0, 15), known: c1.filter(w => state.cards[vocabId(w)]).length, total: c1.length };
+}
+// Words with a meaning in common (acarrear, conllevar) must never compete in one question.
+const senses = w => (w.en + ', ' + w.de).toLowerCase().replace(/\([^)]*\)/g, ' ').match(/[a-zäöüß]{4,}/g) ?? [];
+export const overlap = (a, b) => { const s = new Set(senses(a)); return senses(b).some(x => s.has(x)); };
+// Two answers, one of them wrong. Wrong ones come from the same kind of word, so they look plausible.
+export function swipeQuestion(w, pool, rnd = Math.random) {
+  const fair = pool.filter(x => x.id !== w.id && !overlap(x, w)), same = fair.filter(x => x.pos === w.pos), others = same.length > 2 ? same : fair;
+  const wrong = others[Math.floor(rnd() * others.length)], toEnglish = rnd() < 0.6;
+  const side = x => toEnglish ? x.en : x.w, right = rnd() < 0.5 ? 'left' : 'right';
+  return { prompt: toEnglish ? w.w : w.en, toEnglish, right, left: side(right === 'left' ? w : wrong), rightText: side(right === 'right' ? w : wrong) };
+}
+
+// Due questions first, then new ones, then the shakiest.
+export function pickDrills(state, drills, now = Date.now(), size = 8) {
+  const c = d => state.cards[d.id];
+  const due = drills.filter(d => isDue(state, d.id, now)), fresh = drills.filter(d => !c(d));
+  const rest = drills.filter(d => c(d) && !isDue(state, d.id, now)).sort((a, b) => c(a).s - c(b).s);
+  return [...due, ...fresh, ...rest].slice(0, size);
+}
+export const dueDrills = (state, drills, now = Date.now()) => drills.filter(d => isDue(state, d.id, now));
+export const topicProgress = (state, drills) => drills.length ? drills.filter(d => state.cards[d.id]?.g > 1).length / drills.length : 0;
+export const nextTopic = (state, topics) => topics.find(t => topicProgress(state, t.drills) < 0.8) || topics.find(t => topicProgress(state, t.drills) < 1) || topics[0];
+
+export const conjId = (inf, t, p) => `k:${inf}:${t}:${p}`;
+export function pickConj(state, verbs, tenses, now = Date.now(), size = 10, rnd = Math.random) {
+  const due = [], fresh = [];
+  for (const v of verbs) for (const t of tenses) for (let p = 0; p < 5; p++) {
+    const id = conjId(v.inf, t, p), q = { id, inf: v.inf, en: v.en, t, p };
+    if (isDue(state, id, now)) due.push(q); else if (!state.cards[id]) fresh.push(q);
+  }
+  const out = shuffle(due, rnd).slice(0, Math.ceil(size * 0.7)), used = new Set(out.map(q => q.inf));
+  for (const q of shuffle(fresh, rnd)) { if (out.length >= size) break; if (!used.has(q.inf)) { used.add(q.inf); out.push(q); } }
+  return shuffle(out, rnd);
+}
+
+// The mistake diary: which topics and tenses went wrong most often lately.
+export function weakSpots(state, now = Date.now(), days = 30) {
+  const n = {};
+  for (const [t, id, grade] of state.log) {
+    if (grade !== 1 || t < now - days * 864e5 || (id[0] !== 'g' && id[0] !== 'k')) continue;
+    const key = id[0] === 'g' ? 'g:' + id.split(':')[1] : 'k:' + id.split(':')[2];
+    n[key] = (n[key] || 0) + 1;
+  }
+  return Object.entries(n).sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, count }));
 }

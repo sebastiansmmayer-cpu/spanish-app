@@ -2,6 +2,12 @@
 const tidy = s => s.normalize('NFC').toLowerCase().replace(/[¡!¿?.,;:"“”«»()]/g, ' ').replace(/[’`´]/g, "'").replace(/\s+/g, ' ').trim();
 export const noAccents = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
+// One grammar answer. In "mánda{melas}" the whole word mándamelas is fine too.
+export function checkDrill(typed, drill) {
+  const stem = drill.before.match(/[\p{L}]+$/u)?.[0] ?? '';
+  return checkAnswer(typed, stem ? [...drill.answers, ...drill.answers.map(a => stem + a)] : drill.answers);
+}
+
 // Returns 'correct' | 'accent' | 'form' | 'wrong' | 'empty'
 export function checkAnswer(typed, answers, lemma = '') {
   const t = tidy(typed);

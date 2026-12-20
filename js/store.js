@@ -1,7 +1,7 @@
 // All saved data. Everything lives on the phone; export gives a copy.
 export const KEY = 'spanish-app:state';   // the web address is shared with other pages, so always use this prefix
 
-export const emptyState = () => ({ v: 1, cards: {}, my: {}, log: [], reports: [], settings: { newPerDay: 8, u: 0 } });
+export const emptyState = () => ({ v: 1, cards: {}, my: {}, log: [], reports: [], checks: [], settings: { newPerDay: 8, u: 0 } });
 
 const newer = (a, b) => (!a ? b : !b ? a : (b.u || 0) > (a.u || 0) ? b : a);
 function mergeMap(a = {}, b = {}) {
@@ -23,6 +23,7 @@ export function mergeState(a, b) {
     my: mergeMap(a.my, b.my),
     log: mergeList(a.log, b.log).sort((x, y) => x[0] - y[0]),
     reports: mergeList(a.reports, b.reports).sort((x, y) => x.t - y.t),
+    checks: mergeList(a.checks, b.checks).sort((x, y) => x.t - y.t),
     settings: newer(a.settings, b.settings),
   };
 }
