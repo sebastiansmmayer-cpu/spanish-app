@@ -1,11 +1,12 @@
 import { app, $, h, btn, show, closeSheet, sheet, toast, persist } from './ui.js';
 import { load, mergeState, parseBackup, KEY } from './store.js';
-import { plan, stats, dayStart, streak, todayByPart, planVocab, dueDrills, nextTopic, weakSpots } from './session.js';
+import { plan, stats, dayStart, streak, todayByPart, planVocab, planCards, dueDrills, nextTopic, weakSpots } from './session.js';
 import { say, hush, voiceName } from './speech.js';
 import { wordsTab, wordForm } from './words.js';
 import { startSentences, vocab, grammar, conjugation, showRule, startConj, tile } from './parts.js';
 import { step, commit, end, active } from './play.js';
 import { sound, stopSound } from './sound.js';
+import { cards, loadDecks } from './cards.js';
 import { TENSES } from './conjugate.js';
 
 app.state = load();
@@ -21,6 +22,7 @@ function home() {
     return h('div', { class: (s.days[+d] ? 'on' : '') + (+d === today ? ' now' : '') }, h('i'), letter);
   });
   const open = p.reviews.length + p.fresh.length, due = dueDrills(state, topics.flatMap(t => t.drills)).length;
+  const decks = app.decks.map(d => planCards(state, d)), sum = k => decks.reduce((n, d) => n + d[k].length, 0);
   const go = where => () => { location.hash = where; };
   show(
     h('p', { class: 'soft', lang: 'es' }, new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })),
@@ -31,6 +33,7 @@ function home() {
     h('div', { class: 'tiles' },
       tile('sentences', 'Sentences', open ? [p.reviews.length && `${p.reviews.length} to review`, p.fresh.length && `${p.fresh.length} new`].filter(Boolean).join(' · ') : 'Done for today. Tap for 8 more', done.sentences && !open, startSentences),
       tile('vocab', 'Vocabulary', v.fresh.length ? `10 harder words, then swipe${v.due.length ? ` · ${v.due.length} to repeat` : ''}` : `${v.due.length} to repeat`, done.vocab, go('vocab')),
+      tile('cards', 'Cards', [sum('due') && `${sum('due')} to repeat`, sum('fresh') && `${sum('fresh')} new`].filter(Boolean).join(' · ') || 'Done for today', done.cards, go('cards')),
       tile('grammar', 'Grammar', due ? `${due} to repeat` : `Next: ${nextTopic(state, topics).title}`, done.grammar, go('grammar')),
       tile('conj', 'Conjugation', 'Present, past, future, subjunctive', done.conj, go('conjugation')),
       tile('mic', 'My R', 'pero or perro?', done.sound, go('sound'))),
@@ -75,7 +78,7 @@ function me() {
     h('h2', {}, 'Mistake diary'),
     weak.length ? h('div', { class: 'list' }, weak) : h('p', { class: 'soft' }, 'Your most common grammar and conjugation mistakes of the last 30 days will show up here.'),
     h('h2', {}, 'Backup'),
-    h('p', { class: 'soft' }, last ? `Last copy: ${new Date(last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.` : 'Your progress is only on this phone. Save a copy now and then.'),
+    h('p', { class: 'soft' }, last ? `Last copy: ${new Date(last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.` : 'Your progress is only on this phone. Save a copy now and then.', ' Anki decks you loaded yourself are not in the copy; keep their files.'),
     h('div', { class: 'row' }, btn('Save a copy', exportCopy), btn('Load a copy', () => file.click())), file,
     h('h2', {}, 'Settings'),
     h('label', {}, 'New words per day in Sentences', perDay),
@@ -85,11 +88,11 @@ function me() {
     state.reports.length > 0 && h('p', { class: 'soft small' }, `Reported cards: ${state.reports.length}`),
     h('h2', {}, 'Credits'),
     h('p', { class: 'soft small' }, 'Dictionary from Wiktionary (CC BY-SA), word frequencies from FrequencyWords (CC BY-SA), example sentences from Tatoeba (CC BY 2.0 FR), prepared by ',
-      h('a', { href: 'https://github.com/doozan/spanish_data', target: '_blank', rel: 'noopener' }, 'spanish_data'), ' and shortened here. The trimmed dictionary is shared under CC BY-SA. Review timing by ts-fsrs (MIT).'));
+      h('a', { href: 'https://github.com/doozan/spanish_data', target: '_blank', rel: 'noopener' }, 'spanish_data'), ' and shortened here. The trimmed dictionary and the flashcards are shared under CC BY-SA. Review timing by ts-fsrs (MIT).'));
 }
 
 // ---------- Navigation ----------
-const ROUTES = { hoy: home, words: wordsTab, me, vocab, grammar, conjugation, sound, session: step };
+const ROUTES = { hoy: home, words: wordsTab, me, vocab, cards, grammar, conjugation, sound, session: step };
 function route() {
   const name = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
   if (name !== 'session') { end(); hush(); }
@@ -116,7 +119,8 @@ navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 const get = async f => { const r = await fetch(f); if (!r.ok) throw new Error('missing'); return r.json(); };
 try {
-  [app.words, app.topics] = await Promise.all([get('content/words.json'), get('content/grammar.json')]);
+  const [words, topics, deck, own] = await Promise.all([get('content/words.json'), get('content/grammar.json'), get('content/deck.json'), loadDecks()]);
+  Object.assign(app, { words, topics, decks: [{ id: 'base', name: 'Harder words, B2 to C1', cards: deck }, ...own] });
   route();
 } catch (e) {
   console.error(e);

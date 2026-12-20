@@ -79,9 +79,9 @@ export function stats(state, words, now = Date.now()) {
 
 // ---------- The other parts of the app ----------
 // The first letter of an id says where it belongs.
-export const PART = { w: 'sentences', v: 'vocab', g: 'grammar', k: 'conj', r: 'sound' };
+export const PART = { w: 'sentences', v: 'vocab', g: 'grammar', k: 'conj', r: 'sound', a: 'cards' };
 export function todayByPart(state, now = Date.now()) {
-  const out = { sentences: 0, vocab: 0, grammar: 0, conj: 0, sound: 0 }, start = dayStart(now);
+  const out = { sentences: 0, vocab: 0, grammar: 0, conj: 0, sound: 0, cards: 0 }, start = dayStart(now);
   for (const [t, id] of state.log) if (t >= start && PART[id[0]]) out[PART[id[0]]]++;
   return out;
 }
@@ -117,6 +117,30 @@ export function swipeQuestion(w, pool, rnd = Math.random) {
   const wrong = others[Math.floor(rnd() * others.length)], toEnglish = rnd() < 0.6;
   const side = x => toEnglish ? x.en : x.w, right = rnd() < 0.5 ? 'left' : 'right';
   return { prompt: toEnglish ? w.w : w.en, toEnglish, right, left: side(right === 'left' ? w : wrong), rightText: side(right === 'right' ? w : wrong) };
+}
+
+// ---------- Flashcards ----------
+export const cardId = (deck, c) => `a:${deck.id}:${c.id}`;
+export function planCards(state, deck, now = Date.now(), extra = 0, perDay = 10) {
+  const at = c => state.cards[cardId(deck, c)], start = dayStart(now);
+  const due = deck.cards.filter(c => at(c) && at(c).due < dayEnd(now)).sort((a, b) => at(a).due - at(b).due);
+  const seen = deck.cards.filter(at), today = seen.filter(c => at(c).first >= start).length;
+  const room = Math.max(0, newAllowance(perDay, due.length) - today) + extra;
+  return { due: due.slice(0, REVIEW_CAP), fresh: deck.cards.filter(c => !at(c)).slice(0, room), known: seen.length, total: deck.cards.length };
+}
+// Checks a deck file made by tools/convert_deck.mjs. Everything in it is treated as plain text.
+export function parseDeck(text) {
+  const no = () => { throw new Error('This file is not a deck for this app.'); };
+  let d; try { d = JSON.parse(text); } catch { no(); }
+  if (d?.palabraDeck !== 1 || !/^[a-z0-9-]{1,60}$/.test(d.id) || d.id === 'base' || typeof d.name !== 'string' || !Array.isArray(d.cards)) no();
+  const s = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', seen = new Set(), cards = [];
+  for (const c of d.cards) {
+    const card = { id: s(c?.id, 80), w: s(c?.w, 600), en: s(c?.en, 1500), ex: s(c?.ex, 1000), exEn: s(c?.exEn, 1000) };
+    if (!card.id || !card.w || seen.has(card.id)) continue;
+    seen.add(card.id); cards.push(card);
+  }
+  if (!cards.length) no();
+  return { id: d.id, name: d.name.slice(0, 80) || 'My deck', own: true, cards };
 }
 
 // Due questions first, then new ones, then the shakiest.

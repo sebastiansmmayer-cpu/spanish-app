@@ -5,8 +5,8 @@ import { splitGap, makeGap } from './check.js';
 import { loadDictionary, search } from './dictionary.js';
 
 const slug = w => 'w:' + w.toLowerCase().normalize('NFC').trim().replace(/\s+/g, '-');
-const PLURAL = new Set(['celos', 'ingresos', 'alrededores', 'ganas', 'altibajos']);
-export const article = w => w.pos === 'm' ? (PLURAL.has(w.w) ? 'los ' : 'el ') : w.pos === 'f' ? (PLURAL.has(w.w) ? 'las ' : 'la ') : '';
+import { article } from './article.js';
+export { article };
 export const meaning = w => [h('div', { class: 'meaning' }, w.en || w.de), w.en && w.de ? h('div', { class: 'soft small' }, w.de) : null];
 export const gapOf = w => (w.ex && splitGap(w.ex)) || { before: '', answer: w.w, after: '' };
 export const spoken = w => { const g = gapOf(w); return g.before + g.answer + g.after; };

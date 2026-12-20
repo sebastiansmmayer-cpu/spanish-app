@@ -99,6 +99,16 @@ button.wide { width: 100%; margin-top: 4px; }
 .side.yes { border-color: var(--good); background: var(--good-bg); color: var(--good); }
 .side.no { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
 
+/* Flashcards */
+.deck { font-size: 1.35rem; font-weight: 700; margin-bottom: 2px; }
+.flip { min-height: 260px; display: flex; flex-direction: column; justify-content: center; }
+.flip .meaning { margin-top: 10px; }
+.rate { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rate button { min-height: 60px; padding: 4px; font-size: 1rem; }
+.rate .bad { background: var(--bad-bg); color: var(--bad); }
+.rate .almost { background: var(--warn-bg); color: var(--warn); }
+.rate .good { background: var(--good-bg); color: var(--good); width: auto; }
+
 /* Grammar and conjugation */
 .rules { margin: 14px 0 0; padding-left: 20px; }
 .rules li { margin-bottom: 10px; }

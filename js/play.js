@@ -1,6 +1,6 @@
-// Runs one practice round. A round is a list of cards: meet/ask (sentences), learn/swipe (vocabulary), rule/drill (grammar), conj.
+// Runs one practice round. A round is a list of cards: meet/ask (sentences), learn/swipe (vocabulary), rule/drill (grammar), conj, flip (flashcards).
 import { app, h, btn, speaker, toast, show, openSheet, closeSheet, persist, autoSay, view } from './ui.js';
-import { review, vocabId, swipeQuestion, streak } from './session.js';
+import { review, cardId, vocabId, swipeQuestion, streak } from './session.js';
 import { checkAnswer, checkDrill, hint } from './check.js';
 import { TENSES, PERSONS, forms, answers } from './conjugate.js';
 import { article, meaning, gapOf, spoken, marked } from './words.js';
@@ -214,6 +214,30 @@ function conjResult(item, r, typed, ms) {
   autoSay(a[0]); focusMain();
 }
 
+// ---------- Flashcards ----------
+// The sentence with the word as a gap, or marked. Loaded decks may have sentences without a gap.
+function example(c, hide) {
+  const m = c.ex?.match(/^([^]*?)\{([^{}]+)\}([^]*)$/);
+  if (!c.ex || (hide && !m)) return null;
+  return h('p', { class: 'sentence', lang: 'es' }, m ? [m[1], hide ? h('span', { class: 'gap' }, '_____') : h('mark', {}, m[2]), m[3]] : c.ex);
+}
+function flip(item) {
+  const { c, deck, english } = item, t0 = Date.now(), english1st = english && Boolean(c.en || /\{/.test(c.ex || ''));
+  const spanish = () => h('div', { class: 'row between' }, h('div', { class: c.w.length > 30 ? 'sentence' : 'word', lang: 'es' }, article(c) + c.w), speaker(c.w));
+  const turn = () => {
+    const ms = Date.now() - t0, rate = g => () => { score(item, cardId(deck, c), g, ms); next(); };
+    frame(h('section', { class: 'card flip' }, spanish(), c.en && h('p', { class: 'meaning' }, c.en), example(c), c.exEn && h('p', { class: 'soft' }, c.exEn)),
+      h('p', { class: 'soft small center' }, 'How well did you know it?'),
+      h('div', { class: 'rate' }, [['Again', 'again', 'bad'], ['Hard', 'hard', 'almost'], ['Good', 'good', 'good main'], ['Easy', 'easy', 'blue']].map(([t, g, k]) => btn(t, rate(g), k))),
+      h('div', { class: 'row' }, btn('Report a mistake', () => report(cardId(deck, c), c.w), 'plain')));
+    if (english1st) autoSay(c.w);
+    focusMain();
+  };
+  frame(h('section', { class: 'card flip' }, english1st ? [c.en && h('p', { class: 'meaning' }, c.en), example(c, true)] : [spanish(), example(c)]), btn('Show answer', turn, 'main'));
+  if (!english1st) autoSay(c.w);
+  focusMain();
+}
+
 // ---------- End and report ----------
 function finish() {
   const { right, asked, misses, check } = session, s = streak(app.state);
@@ -237,4 +261,4 @@ function report(id, text) {
     }, 'main'));
 }
 
-const SCREENS = { meet, ask, learn, swipe, rule, drill, conj };
+const SCREENS = { meet, ask, learn, swipe, rule, drill, conj, flip };
