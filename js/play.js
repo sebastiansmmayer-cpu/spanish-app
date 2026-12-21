@@ -1,6 +1,6 @@
 // Runs one practice round. A round is a list of cards: meet/ask (sentences), learn/swipe (vocabulary), rule/drill (grammar), conj, flip (flashcards).
 import { app, h, btn, speaker, toast, show, openSheet, closeSheet, persist, autoSay, view } from './ui.js';
-import { review, cardId, vocabId, swipeQuestion, streak } from './session.js';
+import { conjId, review, cardId, vocabId, swipeQuestion, streak } from './session.js';
 import { checkAnswer, checkDrill, hint } from './check.js';
 import { TENSES, PERSONS, forms, answers } from './conjugate.js';
 import { article, meaning, gapOf, spoken, marked } from './words.js';
@@ -214,6 +214,48 @@ function conjResult(item, r, typed, ms) {
   autoSay(a[0]); focusMain();
 }
 
+// ---------- Whole verb ----------
+function whole(item) {
+  const { v, t } = item, T = TENSES[t], t0 = Date.now();
+  let last = null;
+  const inputs = PERSONS.map((p, i) => {
+    const input = h('input', { lang: 'es', 'aria-label': p, autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: i < 4 ? 'next' : 'done' });
+    input.addEventListener('focus', () => { last = input; });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); i < 4 ? inputs[i + 1].focus() : check(false); } });
+    return input;
+  });
+  const rows = inputs.map((input, i) => h('label', {}, PERSONS[i], input));
+  const accents = h('div', { class: 'keys' }, [...'áéíóúüñ'].map(c => {
+    const b = btn(c, () => { const x = last || inputs[0]; x.setRangeText(c, x.selectionStart, x.selectionEnd, 'end'); x.focus(); });
+    b.addEventListener('pointerdown', e => e.preventDefault());
+    return b;
+  }));
+  const buttons = h('div', { class: 'row' }, btn('Show me', () => check(true)), btn('Check', () => check(false), 'main'));
+  function check(shown) {
+    if (!shown && inputs.every(x => !x.value.trim())) return toast('Fill in the forms, or tap "Show me".');
+    const s = session, ms = Math.min(Date.now() - t0, 120000) / 5;
+    let good = 0;
+    inputs.forEach((input, p) => {
+      const a = answers(v.inf, t, p), r = shown ? 'shown' : checkAnswer(input.value, a);
+      const grade = r === 'correct' ? 'good' : r === 'accent' ? 'hard' : 'again';
+      review(app.state, conjId(v.inf, t, p), grade, Date.now(), ms);
+      s.asked++; if (grade !== 'again') s.right++; if (r === 'correct') good++;
+      input.readOnly = true;
+      rows[p].className = r === 'correct' ? 'ok' : r === 'accent' ? 'almost' : 'no';
+      if (r !== 'correct') { if (shown) input.value = a[0]; else rows[p].append(h('span', { class: 'fix', lang: 'es' }, a.join(' / '))); }
+    });
+    persist();
+    accents.remove();
+    buttons.replaceWith(h('div', { class: 'result ' + (good === 5 ? 'good' : good >= 3 ? 'almost' : 'bad'), role: 'status' }, h('b', {}, shown ? 'Here they are' : good === 5 ? '¡Perfecto!' : `${good} of 5 right${inputs.some((x, p) => rows[p].className === 'almost') ? ', yellow ones only miss an accent' : ''}`)), btn('Next', next, 'main'));
+    autoSay(answers(v.inf, t, 0)[0]); focusMain();
+  }
+  frame(h('section', { class: 'card' },
+    h('div', { class: 'row between' }, h('div', { class: 'word', lang: 'es' }, v.inf), speaker(v.inf)), h('p', { class: 'soft' }, v.en),
+    h('p', { class: 'ask' }, h('span', { class: 'tag', lang: 'es' }, T.name), ' ', h('span', { class: 'soft small' }, `${T.en}, like `, h('i', { lang: 'es' }, T.ex))),
+    h('div', { class: 'whole' }, rows), accents, buttons));
+  inputs[0].focus({ preventScroll: true });
+}
+
 // ---------- Flashcards ----------
 // The sentence with the word as a gap, or marked. Loaded decks may have sentences without a gap.
 function example(c, hide) {
@@ -261,4 +303,4 @@ function report(id, text) {
     }, 'main'));
 }
 
-const SCREENS = { meet, ask, learn, swipe, rule, drill, conj, flip };
+const SCREENS = { meet, ask, learn, swipe, rule, drill, conj, flip, whole };

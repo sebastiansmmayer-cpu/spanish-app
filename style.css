@@ -118,6 +118,17 @@ button.wide { width: 100%; margin-top: 4px; }
 .tag { display: inline-block; padding: 5px 12px; border-radius: 10px; background: var(--tint); color: var(--blue); margin: 0 4px 6px 0; }
 .tag.gold { background: var(--warn-bg); color: var(--warn); }
 .topic .bar { margin-top: 8px; height: 6px; }
+.topic .lvl { float: right; font-size: .78rem; font-weight: 650; color: var(--soft); margin-left: 8px; }
+.ghead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 28px 0 10px; }
+.ghead h2 { margin: 0; }
+.ghead button { min-height: 40px; padding: 6px 14px; font-size: .92rem; }
+.whole { display: grid; gap: 8px; margin: 14px 0; }
+.whole label { display: grid; grid-template-columns: 7.5em 1fr; align-items: center; gap: 10px; margin: 0; font-weight: 400; color: var(--soft); font-size: .95rem; }
+.whole label input { margin: 0; min-height: 48px; font-size: 1.1rem; color: var(--ink); }
+.whole .ok input { border-color: var(--good); background: var(--good-bg); }
+.whole .almost input { border-color: var(--warn); background: var(--warn-bg); }
+.whole .no input { border-color: var(--bad); background: var(--bad-bg); }
+.whole .fix { grid-column: 2; margin-top: -4px; font-weight: 700; color: var(--bad); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { background: var(--card); color: var(--ink); border: 2px solid var(--line); padding: 7px 13px; line-height: 1.25; font-size: .98rem; }
 .chip span { display: block; font-weight: 400; font-size: .84rem; color: var(--soft); }
@@ -152,7 +163,7 @@ label.check input { width: 24px; height: 24px; min-height: 0; margin: 0; accent-
 .chart i.none { background: var(--line); }
 
 nav { position: fixed; inset: auto 0 0; display: flex; justify-content: center; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-nav a { flex: 1; max-width: 180px; padding: 9px 0 8px; text-align: center; color: var(--soft); text-decoration: none; font-size: .8rem; font-weight: 600; }
+nav a { flex: 1; min-width: 0; max-width: 150px; padding: 9px 0 8px; text-align: center; color: var(--soft); text-decoration: none; font-size: .8rem; font-weight: 600; }
 nav svg { display: block; width: 25px; height: 25px; margin: 0 auto 2px; }
 nav a[aria-current] { color: var(--blue); }
 .insession nav { display: none; }

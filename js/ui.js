@@ -53,8 +53,8 @@ export function toast(text) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 3200);
 }
 export const show = (...els) => { view.replaceChildren(...els.flat().filter(Boolean)); window.scrollTo(0, 0); };
-export const pageHead = (title, sub) => [
-  h('div', { class: 'row head' }, h('button', { type: 'button', class: 'x', 'aria-label': 'Back', onclick: () => history.length > 1 ? history.back() : (location.hash = 'hoy') }, icon('back')), h('h1', {}, title)),
+export const pageHead = (title, sub, tab = false) => [
+  h('div', { class: 'row head' }, !tab && h('button', { type: 'button', class: 'x', 'aria-label': 'Back', onclick: () => history.length > 1 ? history.back() : (location.hash = 'hoy') }, icon('back')), h('h1', {}, title)),
   sub && h('p', { class: 'soft' }, sub)];
 
 export function closeSheet() { document.body.append($('#toast')); if (sheet.open) sheet.close(); }

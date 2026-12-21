@@ -25,8 +25,10 @@ export function vocab() {
 }
 
 // ---------- Grammar ----------
-const LEVELS = { B1: 'B1 · review', B2: 'B2 · core', C1: 'C1 · next step' };
+const GROUPS = ['Verbs and tenses', 'Subjunctive', 'If sentences', 'Pronouns', 'Small words', 'Formal Spanish'];
 const drillItems = list => list.map(d => ({ type: 'drill', d }));
+// A mixed round from all topics of one theme: a few from each, due ones first.
+export const groupRound = (state, topics) => shuffle(topics.flatMap(t => pickDrills(state, t.drills, Date.now(), Math.ceil(12 / topics.length)))).slice(0, 12);
 export const startTopic = t => start([{ type: 'rule', topic: t }, ...drillItems(shuffle(pickDrills(app.state, t.drills)))]);
 export function grammar() {
   const { state, topics } = app, due = dueDrills(state, topics.flatMap(t => t.drills)), nxt = nextTopic(state, topics);
@@ -36,19 +38,24 @@ export function grammar() {
     const p = Math.round(100 * topicProgress(state, t.drills)), fill = h('i');
     fill.style.width = p + '%';
     return h('button', { type: 'button', class: 'item topic', onclick: () => startTopic(t) },
-      h('b', { lang: 'es' }, t.title), h('span', { class: 'soft small' }, t.sub), h('div', { class: 'bar', role: 'img', 'aria-label': `${p}% right` }, fill));
+      h('span', { class: 'lvl' }, t.level), h('b', { lang: 'es' }, t.title), h('span', { class: 'soft small' }, t.sub), h('div', { class: 'bar', role: 'img', 'aria-label': `${p}% right` }, fill));
   };
-  show(...pageHead('Grammar', 'Each topic has a short rule, then 8 questions with a "why".'),
+  show(...pageHead('Grammar', 'Sorted by theme. Each topic has a short rule, then 8 questions with a "why". B1 topics are review.', true),
     h('section', { class: 'today' }, h('p', {}, 'Next for you'), h('p', { class: 'word', lang: 'es' }, nxt.title), h('p', {}, `${nxt.level} · ${nxt.sub}`), btn('Start', () => startTopic(nxt), 'main')),
     due.length > 0 && btn(`Repeat ${Math.min(due.length, 12)} questions that are due`, () => start(drillItems(shuffle(due.slice(0, 12)))), 'wide'),
     h('p'), btn('Check-up: one question per topic', checkup, 'wide'),
     last && h('p', { class: 'soft small' }, `Last check-up: ${last.right} of ${last.of}, on ${new Date(last.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`),
-    Object.entries(LEVELS).flatMap(([l, name]) => [h('h2', {}, name), h('div', { class: 'list' }, topics.filter(t => t.level === l).map(row))]));
+    GROUPS.map(g => topics.filter(t => t.group === g)).filter(ts => ts.length).flatMap(ts => [
+      h('div', { class: 'ghead' }, h('h2', {}, ts[0].group), btn('Mix', () => start(drillItems(groupRound(state, ts))))),
+      h('div', { class: 'list' }, ts.map(row))]));
 }
 export const showRule = t => openSheet(ruleCard(t), btn('Practise', () => { closeSheet(); startTopic(t); }, 'main'));
 
 // ---------- Conjugation ----------
 const DEFAULT = ['pres', 'pret', 'impf', 'fut', 'cond', 'subj'];
+const chosen = () => (app.state.settings.tenses || DEFAULT).filter(t => TENSES[t]);
+// The whole verb: one screen per chosen tense, all five persons at once.
+export const startWhole = v => start(chosen().map(t => ({ type: 'whole', v, t })), { noRepeat: true });
 export const startConj = tenses => start(pickConj(app.state, VERBS, tenses).map(q => ({ type: 'conj', q })));
 export function conjugation() {
   const { state } = app, on = new Set((state.settings.tenses || DEFAULT).filter(t => TENSES[t]));
@@ -71,14 +78,16 @@ export function conjugation() {
     if (!hits.length) list.append(h('div', { class: 'item soft' }, 'This verb is not in the list yet.'));
   };
   find.addEventListener('input', fill); fill();
-  show(...pageHead('Conjugation', `${VERBS.length} verbs, mostly the irregular ones. Choose your tenses.`),
+  show(...pageHead('Conjugation', `${VERBS.length} verbs, mostly the irregular ones. Choose your tenses.`, true),
     groups.map(g => h('div', {}, h('h2', {}, g), h('div', { class: 'chips' }, Object.entries(TENSES).filter(([, t]) => t.group === g).map(chip)))),
     h('p'), btn('Start 10 questions', () => on.size ? startConj([...on]) : toast('Choose at least one tense.'), 'main'),
+    h('h2', {}, 'Whole verb'), h('p', { class: 'soft' }, 'Write every form of one verb, tense by tense, in the tenses chosen above. Or tap a verb below.'),
+    btn('Random verb', () => on.size ? startWhole(VERBS[Math.floor(Math.random() * VERBS.length)]) : toast('Choose at least one tense.'), 'wide'),
     h('h2', {}, 'Look up a verb'), find, h('p'), list);
 }
 function allForms(v) {
   openSheet(h('div', { class: 'row between' }, h('div', { class: 'word', lang: 'es' }, v.inf), speaker(v.inf)), h('p', { class: 'soft' }, v.en),
-    h('div', { class: 'tables' }, Object.keys(TENSES).map(t => table(v.inf, t))), btn('Close', closeSheet, 'main'));
+    btn('Write all forms', () => { closeSheet(); startWhole(v); }, 'main'), h('div', { class: 'tables' }, Object.keys(TENSES).map(t => table(v.inf, t))), btn('Close', closeSheet, 'wide'));
 }
 export const tile = (name, title, text, done, onclick) => h('button', { type: 'button', class: 'tile' + (done ? ' done' : ''), onclick },
   h('span', { class: 'ic' }, icon(name)), h('span', { class: 'tx' }, h('b', {}, title), h('span', { class: 'soft small' }, text)), h('span', { class: 'go', 'aria-label': done ? 'practised today' : null }, icon(done ? 'check' : 'next')));

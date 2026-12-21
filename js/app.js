@@ -99,7 +99,7 @@ function route() {
   stopSound(); closeSheet();
   document.body.classList.toggle('insession', name === 'session');
   for (const a of document.querySelectorAll('nav a')) {
-    if (a.hash === '#' + name || (a.hash === '#hoy' && !['words', 'me'].includes(name))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.hash === '#' + name || (a.hash === '#hoy' && !['words', 'me', 'grammar', 'conjugation'].includes(name))) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   ROUTES[name]();
 }
