@@ -16,6 +16,8 @@ async function use(mode, act) {
   } finally { d.close(); }
 }
 export const loadDecks = () => use('readonly', s => s.getAll()).catch(() => []);
+export const saveDeck = deck => use('readwrite', s => s.put(deck));
+export const removeDeck = id => use('readwrite', s => s.delete(id));
 
 // ---------- Page ----------
 const ORDER = { auto: 'New: Spanish first. Known: English first', es: 'Always Spanish first', en: 'Always English first' };
@@ -29,7 +31,7 @@ export function cards() {
       h('p', { class: 'small' }, `${p.known} of ${p.total} cards seen`),
       n ? btn(['Start', [p.due.length && `${p.due.length} to repeat`, p.fresh.length && `${p.fresh.length} new`].filter(Boolean).join(' · ')].join(': '), () => go(deck, p), 'main')
         : more.fresh.length ? btn(`Done for today. ${more.fresh.length} more?`, () => go(deck, more), 'main') : h('p', {}, 'All cards seen. Nothing to repeat today.'),
-      deck.own && btn('Remove this deck', () => ask(deck), 'plain'));
+      deck.cloud ? h('p', { class: 'small soft' }, 'From your private storage') : deck.own && btn('Remove this deck', () => ask(deck), 'plain'));
   };
   const ask = deck => openSheet(h('h1', {}, 'Remove this deck?'), h('p', {}, `"${deck.name}" disappears from this phone. Your progress is kept, in case you load it again.`),
     btn('Remove', async () => {
@@ -49,6 +51,6 @@ export function cards() {
   show(...pageHead('Cards', 'Flashcards like in Anki: think of the answer, turn the card, say how well you knew it.'),
     decks.map(panel), h('label', {}, 'Which side first?', pick),
     h('h2', {}, 'Your own Anki decks'),
-    h('p', { class: 'soft' }, 'Claude turns an Anki deck into a file for this app on your laptop. Load that file here. It stays on this phone only.'),
+    h('p', { class: 'soft' }, 'Decks in your private storage load by themselves (see Me). You can also load a deck file here; then it stays on this phone only.'),
     btn('Load a deck', () => file.click(), 'wide'), file);
 }

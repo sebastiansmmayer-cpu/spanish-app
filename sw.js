@@ -1,9 +1,9 @@
 // Keeps the whole app on the phone so it works without internet.
-const VERSION = '20261223160027';                       // replaced when publishing
+const VERSION = '20261223204228';                       // replaced when publishing
 const CACHE = 'spanish-app-' + VERSION;      // the web address is shared with other pages: only touch our own caches
 const FILES = ['./', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/check.js', 'js/session.js', 'js/store.js', 'js/speech.js', 'js/dictionary.js', 'js/ts-fsrs.js',
-  'js/ui.js', 'js/words.js', 'js/play.js', 'js/parts.js', 'js/sound.js', 'js/conjugate.js', 'js/cards.js', 'js/article.js', 'content/deck.json', 'content/grammar.json',
+  'js/ui.js', 'js/words.js', 'js/play.js', 'js/parts.js', 'js/sound.js', 'js/conjugate.js', 'js/cards.js', 'js/sync.js', 'js/article.js', 'content/deck.json', 'content/grammar.json',
   'content/words.json', 'content/dictionary.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(

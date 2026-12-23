@@ -42,4 +42,11 @@ export function load(storage = localStorage) {
   try { return parseBackup(raw); }
   catch { storage.setItem(KEY + ':damaged', raw); return emptyState(); }   // keep the damaged copy, never overwrite it silently
 }
+// Text to base64 for GitHub, safe for ñ, é and emoji.
+export function toBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 export const save = (state, storage = localStorage) => storage.setItem(KEY, JSON.stringify(state));

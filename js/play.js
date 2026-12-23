@@ -285,6 +285,7 @@ function finish() {
   const { right, asked, misses, check } = session, s = streak(app.state);
   session = null;
   if (check) { app.state.checks.push({ t: Date.now(), right, of: asked }); persist(); }
+  app.sync();   // a copy of the round goes to the private storage
   const weak = check ? [...new Set(misses.map(m => topicOf(m.d)))] : [];
   show(
     h('h1', { lang: 'es' }, '¡Listo!'),

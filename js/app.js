@@ -7,6 +7,7 @@ import { startSentences, vocab, grammar, conjugation, showRule, startConj, tile 
 import { step, commit, end, active } from './play.js';
 import { sound, stopSound } from './sound.js';
 import { cards, loadDecks } from './cards.js';
+import { sync, connect, disconnect, hasKey, lastSaved, repo } from './sync.js';
 import { TENSES } from './conjugate.js';
 
 app.state = load();
@@ -59,6 +60,7 @@ function me() {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     me(); toast('Saved to your downloads.');
   };
+  const key = h('input', { type: 'password', placeholder: 'Paste the key here', 'aria-label': 'Key for your private storage', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
   const box = (n, label) => h('div', {}, h('b', {}, n), h('span', { class: 'soft small' }, label));
   const perDay = h('select', { onchange: e => set('newPerDay', +e.target.value) }, [0, 4, 8, 12, 15, 20].map(n => h('option', { value: n }, n)));
   perDay.value = state.settings.newPerDay;
@@ -77,8 +79,21 @@ function me() {
         days.map(n => { const bar = h('i', { class: n ? '' : 'none' }); bar.style.height = 100 * n / max + '%'; return bar; }))),
     h('h2', {}, 'Mistake diary'),
     weak.length ? h('div', { class: 'list' }, weak) : h('p', { class: 'soft' }, 'Your most common grammar and conjugation mistakes of the last 30 days will show up here.'),
+    h('h2', {}, 'Private storage'),
+    hasKey() ? [
+      h('p', { class: 'soft' }, 'Connected. Your progress is saved after every round, and your own decks load by themselves.', lastSaved() ? ` Last saved: ${new Date(lastSaved()).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` : ''),
+      h('div', { class: 'row' }, btn('Save now', async () => { await sync({ loud: true }); me(); }), btn('Disconnect', () => { disconnect(); me(); toast('Disconnected. Nothing was deleted.'); }))]
+    : [
+      h('p', { class: 'soft' }, 'Paste the key for your private storage once. Then progress is saved there and your decks load by themselves.'),
+      key, h('p'), btn('Connect', async () => {
+        if (!key.value.trim()) return toast('Paste the key first.');
+        if (!repo()) return toast('This only works in the installed app.');
+        toast('Checking the key…');
+        if (!(await connect(key.value))) return toast('That key does not work. Check that it is for spanish-data with Contents: Read and write.');
+        toast('Connected. Loading your decks…'); await sync(); me(); toast('Connected. Your decks are loaded.');
+      }, 'main')],
     h('h2', {}, 'Backup'),
-    h('p', { class: 'soft' }, last ? `Last copy: ${new Date(last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.` : 'Your progress is only on this phone. Save a copy now and then.', ' Anki decks you loaded yourself are not in the copy; keep their files.'),
+    h('p', { class: 'soft' }, last ? `Last copy: ${new Date(last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.` : hasKey() ? 'Your progress is also kept in your private storage. You can still save an extra copy as a file.' : 'Your progress is only on this phone. Save a copy now and then.', hasKey() ? '' : ' Anki decks you loaded yourself are not in the copy; keep their files.'),
     h('div', { class: 'row' }, btn('Save a copy', exportCopy), btn('Load a copy', () => file.click())), file,
     h('h2', {}, 'Settings'),
     h('label', {}, 'New words per day in Sentences', perDay),
@@ -122,6 +137,8 @@ try {
   const [words, topics, deck, own] = await Promise.all([get('content/words.json'), get('content/grammar.json'), get('content/deck.json'), loadDecks()]);
   Object.assign(app, { words, topics, decks: [{ id: 'base', name: 'Harder words, B2 to C1', cards: deck }, ...own] });
   route();
+  app.sync = sync;
+  sync().then(changed => { if (changed && !active() && !sheet.open && ['', '#hoy', '#cards'].includes(location.hash)) route(); });
 } catch (e) {
   console.error(e);
   show(h('h1', {}, 'Could not start'), h('p', {}, 'The content did not load. Check your internet connection and try again.'), btn('Try again', () => location.reload(), 'main'));

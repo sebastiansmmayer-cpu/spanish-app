@@ -2,7 +2,7 @@
 import { say } from './speech.js';
 import { save } from './store.js';
 
-export const app = { state: null, words: [], topics: [], decks: [], refresh: () => {} };
+export const app = { state: null, words: [], topics: [], decks: [], sync: () => {}, refresh: () => {} };
 export const $ = s => document.querySelector(s);
 export const view = $('#view'), sheet = $('#sheet');
 
