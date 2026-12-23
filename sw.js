@@ -1,5 +1,5 @@
 // Keeps the whole app on the phone so it works without internet.
-const VERSION = '20261221153902';                       // replaced when publishing
+const VERSION = '20261223155809';                       // replaced when publishing
 const CACHE = 'spanish-app-' + VERSION;      // the web address is shared with other pages: only touch our own caches
 const FILES = ['./', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/check.js', 'js/session.js', 'js/store.js', 'js/speech.js', 'js/dictionary.js', 'js/ts-fsrs.js',
