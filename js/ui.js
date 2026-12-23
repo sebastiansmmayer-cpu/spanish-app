@@ -65,4 +65,4 @@ export function openSheet(...els) {
 }
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 sheet.addEventListener('close', () => document.body.append($('#toast')));
-export const autoSay = text => { if (app.state.settings.auto !== false) say(text); };
+export const autoSay = text => { if (app.state.settings.auto === true) say(text); };

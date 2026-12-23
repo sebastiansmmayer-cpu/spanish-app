@@ -82,7 +82,7 @@ function me() {
     h('div', { class: 'row' }, btn('Save a copy', exportCopy), btn('Load a copy', () => file.click())), file,
     h('h2', {}, 'Settings'),
     h('label', {}, 'New words per day in Sentences', perDay),
-    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: state.settings.auto !== false, onchange: e => set('auto', e.target.checked) }), 'Read Spanish aloud automatically'),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: state.settings.auto === true, onchange: e => set('auto', e.target.checked) }), 'Read Spanish aloud automatically'),
     h('p'), btn('Test the voice', () => say('¡Hola! ¿Qué tal suena la voz?')),
     h('p', { class: 'soft small' }, voice ? `Voice: ${voice}` : 'No Spanish voice found on this device yet.'),
     state.reports.length > 0 && h('p', { class: 'soft small' }, `Reported cards: ${state.reports.length}`),
