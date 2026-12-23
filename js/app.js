@@ -1,9 +1,9 @@
 import { app, $, h, btn, show, closeSheet, sheet, toast, persist } from './ui.js';
 import { load, mergeState, parseBackup, KEY } from './store.js';
-import { plan, stats, dayStart, streak, todayByPart, planVocab, planCards, dueDrills, nextTopic, weakSpots } from './session.js';
+import { plan, stats, dayStart, streak, todayByPart, planVocab, planCards, dueDrills, nextTopic, weakSpots, planMexico } from './session.js';
 import { say, hush, voiceName } from './speech.js';
 import { wordsTab, wordForm } from './words.js';
-import { startSentences, vocab, grammar, conjugation, showRule, startConj, tile } from './parts.js';
+import { startSentences, vocab, grammar, conjugation, showRule, startConj, tile, mexico } from './parts.js';
 import { step, commit, end, active } from './play.js';
 import { sound, stopSound } from './sound.js';
 import { cards, loadDecks } from './cards.js';
@@ -23,6 +23,7 @@ function home() {
     return h('div', { class: (s.days[+d] ? 'on' : '') + (+d === today ? ' now' : '') }, h('i'), letter);
   });
   const open = p.reviews.length + p.fresh.length, due = dueDrills(state, topics.flatMap(t => t.drills)).length;
+  const mx = planMexico(state, app.mexico), mxOpen = Math.min(mx.due.length, 10) + mx.fresh.length;
   const decks = app.decks.map(d => planCards(state, d)), sum = k => decks.reduce((n, d) => n + d[k].length, 0);
   const go = where => () => { location.hash = where; };
   show(
@@ -37,7 +38,8 @@ function home() {
       tile('cards', 'Cards', [sum('due') && `${sum('due')} to repeat`, sum('fresh') && `${sum('fresh')} new`].filter(Boolean).join(' · ') || 'Done for today', done.cards, go('cards')),
       tile('grammar', 'Grammar', due ? `${due} to repeat` : `Next: ${nextTopic(state, topics).title}`, done.grammar, go('grammar')),
       tile('conj', 'Conjugation', 'Present, past, future, subjunctive', done.conj, go('conjugation')),
-      tile('mic', 'My R', 'pero or perro?', done.sound, go('sound'))),
+      tile('mic', 'My R', 'pero or perro?', done.sound, go('sound')),
+      tile('flag', 'México', mxOpen ? `${mxOpen} questions for the citizenship exam` : 'Done for today. Practice exam?', done.mexico && !mxOpen, go('mexico'))),
     h('p'), btn('Add a word', () => wordForm({})));
 }
 
@@ -103,11 +105,11 @@ function me() {
     state.reports.length > 0 && h('p', { class: 'soft small' }, `Reported cards: ${state.reports.length}`),
     h('h2', {}, 'Credits'),
     h('p', { class: 'soft small' }, 'Dictionary from Wiktionary (CC BY-SA), word frequencies from FrequencyWords (CC BY-SA), example sentences from Tatoeba (CC BY 2.0 FR), prepared by ',
-      h('a', { href: 'https://github.com/doozan/spanish_data', target: '_blank', rel: 'noopener' }, 'spanish_data'), ' and shortened here. The trimmed dictionary and the flashcards are shared under CC BY-SA. Review timing by ts-fsrs (MIT).'));
+      h('a', { href: 'https://github.com/doozan/spanish_data', target: '_blank', rel: 'noopener' }, 'spanish_data'), ' and shortened here. The trimmed dictionary and the flashcards are shared under CC BY-SA. Review timing by ts-fsrs (MIT). The México questions were written for this app after the study areas of the SRE naturalisation exam.'));
 }
 
 // ---------- Navigation ----------
-const ROUTES = { hoy: home, words: wordsTab, me, vocab, cards, grammar, conjugation, sound, session: step };
+const ROUTES = { hoy: home, words: wordsTab, me, vocab, cards, grammar, conjugation, sound, mexico, session: step };
 function route() {
   const name = ROUTES[location.hash.slice(1)] ? location.hash.slice(1) : 'hoy';
   if (name !== 'session') { end(); hush(); }
@@ -134,8 +136,8 @@ navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(() => {});
 const get = async f => { const r = await fetch(f); if (!r.ok) throw new Error('missing'); return r.json(); };
 try {
-  const [words, topics, deck, own] = await Promise.all([get('content/words.json'), get('content/grammar.json'), get('content/deck.json'), loadDecks()]);
-  Object.assign(app, { words, topics, decks: [{ id: 'base', name: 'Harder words, B2 to C1', cards: deck }, ...own] });
+  const [words, topics, deck, own, mexicoQs] = await Promise.all([get('content/words.json'), get('content/grammar.json'), get('content/deck.json'), loadDecks(), get('content/mexico.json')]);
+  Object.assign(app, { words, topics, mexico: mexicoQs, decks: [{ id: 'base', name: 'Harder words, B2 to C1', cards: deck }, ...own] });
   route();
   app.sync = sync;
   sync().then(changed => { if (changed && !active() && !sheet.open && ['', '#hoy', '#cards'].includes(location.hash)) route(); });

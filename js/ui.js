@@ -2,7 +2,7 @@
 import { say } from './speech.js';
 import { save } from './store.js';
 
-export const app = { state: null, words: [], topics: [], decks: [], sync: () => {}, refresh: () => {} };
+export const app = { state: null, words: [], topics: [], decks: [], mexico: [], sync: () => {}, refresh: () => {} };
 export const $ = s => document.querySelector(s);
 export const view = $('#view'), sheet = $('#sheet');
 
@@ -31,6 +31,7 @@ const ICONS = {
   sentences: 'M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5',
   vocab: 'M8 3.5h11.5V17H8zM8 7H4.5v13.5H16V17',
   cards: 'M4 8h12v12H4zM8 8V4h12v12h-4M7.500 14h5',
+  flag: 'M5 21V4M5 4h13l-2.5 4L18 12H5',
   grammar: 'M5 4h11l3 3v13H5zM8.5 10h7M8.5 13.500h7M8.500 17h4',
   conj: 'M4 12a8 8 0 0 1 14-5.300L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.300L4 15M4 20v-5h5',
   mic: 'M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3',

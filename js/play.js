@@ -1,6 +1,6 @@
 // Runs one practice round. A round is a list of cards: meet/ask (sentences), learn/swipe (vocabulary), rule/drill (grammar), conj, flip (flashcards).
 import { app, h, btn, speaker, toast, show, openSheet, closeSheet, persist, autoSay, view } from './ui.js';
-import { conjId, review, cardId, vocabId, swipeQuestion, streak } from './session.js';
+import { conjId, review, cardId, vocabId, swipeQuestion, streak, shuffle } from './session.js';
 import { checkAnswer, checkDrill, hint } from './check.js';
 import { TENSES, PERSONS, forms, answers } from './conjugate.js';
 import { article, meaning, gapOf, spoken, marked } from './words.js';
@@ -280,9 +280,32 @@ function flip(item) {
   focusMain();
 }
 
+// ---------- México ----------
+// Four answers in a new order each time. After a tap: green for right, red for the wrong pick, and the why.
+function quiz(item) {
+  const { q } = item, t0 = Date.now();
+  const opts = shuffle([q.a, ...q.wrong]);
+  const foot = h('div', {});
+  const buttons = opts.map(o => h('button', { type: 'button', lang: 'es', onclick: () => pick(o) }, o));
+  function pick(o) {
+    if (buttons[0].disabled) return;
+    const ok = o === q.a;
+    score(item, q.id, ok ? 'good' : 'again', Date.now() - t0);
+    buttons.forEach((b, i) => { b.disabled = true; if (opts[i] === q.a) b.classList.add('yes'); else if (opts[i] === o) b.classList.add('no'); });
+    foot.replaceChildren(
+      h('div', { class: 'card' }, h('div', { class: 'result ' + (ok ? 'good' : 'bad'), role: 'status' }, h('b', {}, ok ? '¡Correcto!' : 'Not this time')),
+        !ok && h('p', {}, 'Right: ', h('b', { lang: 'es' }, q.a)), h('p', { class: 'note' }, q.why)),
+      btn('Next', next, 'main'),
+      h('div', { class: 'row' }, btn('Report a mistake', () => report(q.id, q.q), 'plain')));
+    focusMain();
+  }
+  frame(h('section', { class: 'card' }, h('p', { class: 'soft small' }, session.exam ? `Question ${session.at + 1} of ${session.queue.length}` : q.group),
+    h('p', { class: 'sentence', lang: 'es' }, q.q), h('div', { class: 'choices quiz' }, buttons)), foot);
+}
+
 // ---------- End and report ----------
 function finish() {
-  const { right, asked, misses, check } = session, s = streak(app.state);
+  const { right, asked, misses, check, exam } = session, s = streak(app.state), passed = right >= Math.ceil(asked * 0.8);
   session = null;
   if (check) { app.state.checks.push({ t: Date.now(), right, of: asked }); persist(); }
   app.sync();   // a copy of the round goes to the private storage
@@ -290,9 +313,12 @@ function finish() {
   show(
     h('h1', { lang: 'es' }, '¡Listo!'),
     h('section', { class: 'today' }, h('div', { class: 'nums' }, h('div', {}, h('b', {}, `${right} of ${asked}`), 'right at the first try'), h('div', {}, h('b', {}, s.now), s.now === 1 ? 'day in a row' : 'days in a row'))),
+    exam && h('div', { class: 'result ' + (passed ? 'good' : 'bad'), role: 'status' }, h('b', {}, passed ? 'Passed. The real exam needs 8 of 10.' : `Not passed yet: the real exam needs 8 of 10.`)),
+    exam && misses.length > 0 && h('p', {}, 'You missed:'),
+    exam && misses.length > 0 && h('div', { class: 'list' }, misses.map(m => h('div', { class: 'item' }, h('b', { lang: 'es' }, m.q.a), h('span', { class: 'soft small', lang: 'es' }, m.q.q)))),
     check && h('p', {}, weak.length ? 'Practise these first:' : 'No weak topic found. Great.'),
     weak.length > 0 && h('div', { class: 'list' }, weak.map(t => h('div', { class: 'item' }, h('b', { lang: 'es' }, t.title), h('span', { class: 'soft small' }, `${t.level} · ${t.sub}`)))),
-    !check && misses.length > 0 && h('p', { class: 'soft' }, 'The ones you missed come back tomorrow or soon after.'),
+    !check && !exam && misses.length > 0 && h('p', { class: 'soft' }, 'The ones you missed come back tomorrow or soon after.'),
     h('p'), btn('Done', () => history.back(), 'main'));
 }
 function report(id, text) {
@@ -304,4 +330,4 @@ function report(id, text) {
     }, 'main'));
 }
 
-const SCREENS = { meet, ask, learn, swipe, rule, drill, conj, flip, whole };
+const SCREENS = { meet, ask, learn, swipe, rule, drill, conj, flip, whole, quiz };

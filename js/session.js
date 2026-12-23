@@ -79,9 +79,9 @@ export function stats(state, words, now = Date.now()) {
 
 // ---------- The other parts of the app ----------
 // The first letter of an id says where it belongs.
-export const PART = { w: 'sentences', v: 'vocab', g: 'grammar', k: 'conj', r: 'sound', a: 'cards' };
+export const PART = { w: 'sentences', v: 'vocab', g: 'grammar', k: 'conj', r: 'sound', a: 'cards', m: 'mexico' };
 export function todayByPart(state, now = Date.now()) {
-  const out = { sentences: 0, vocab: 0, grammar: 0, conj: 0, sound: 0, cards: 0 }, start = dayStart(now);
+  const out = { sentences: 0, vocab: 0, grammar: 0, conj: 0, sound: 0, cards: 0, mexico: 0 }, start = dayStart(now);
   for (const [t, id] of state.log) if (t >= start && PART[id[0]]) out[PART[id[0]]]++;
   return out;
 }
@@ -153,6 +153,24 @@ export function pickDrills(state, drills, now = Date.now(), size = 8) {
 export const dueDrills = (state, drills, now = Date.now()) => drills.filter(d => isDue(state, d.id, now));
 export const topicProgress = (state, drills) => drills.length ? drills.filter(d => state.cards[d.id]?.g > 1).length / drills.length : 0;
 export const nextTopic = (state, topics) => topics.find(t => topicProgress(state, t.drills) < 0.8) || topics.find(t => topicProgress(state, t.drills) < 1) || topics[0];
+
+// ---------- México ----------
+// Due questions first, then new ones taken in turn from each theme, so every day has a mix.
+export function planMexico(state, qs, now = Date.now(), size = 5) {
+  const due = qs.filter(q => isDue(state, q.id, now)).sort((a, b) => state.cards[a.id].due - state.cards[b.id].due);
+  const start = dayStart(now), today = qs.filter(q => state.cards[q.id]?.first >= start).length;
+  const groups = [...new Set(qs.map(q => q.group))].map(g => qs.filter(q => q.group === g && !state.cards[q.id]));
+  const fresh = [];
+  for (let i = 0; fresh.length < Math.max(0, size - today) && groups.some(g => g.length > i); i++) for (const g of groups) if (g[i]) fresh.push(g[i]);
+  return { due: due.slice(0, 20), fresh: fresh.slice(0, Math.max(0, size - today)), known: qs.filter(q => state.cards[q.id]).length, total: qs.length };
+}
+// A practice exam like the real one: 10 questions, mixed across all themes.
+export function examQuestions(qs, size = 10, rnd = Math.random) {
+  const groups = shuffle([...new Set(qs.map(q => q.group))], rnd).map(g => shuffle(qs.filter(q => q.group === g), rnd)), out = [];
+  for (let i = 0; out.length < size && groups.some(g => g[i]); i++) for (const g of groups) if (g[i] && out.length < size) out.push(g[i]);
+  return shuffle(out, rnd);
+}
+export const groupProgress = (state, qs) => qs.length ? qs.filter(q => state.cards[q.id]?.g > 1).length / qs.length : 0;
 
 export const conjId = (inf, t, p) => `k:${inf}:${t}:${p}`;
 export function pickConj(state, verbs, tenses, now = Date.now(), size = 10, rnd = Math.random) {

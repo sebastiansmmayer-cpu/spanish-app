@@ -1,6 +1,6 @@
 // Start pages for Vocabulary, Grammar and Conjugation.
 import { app, h, btn, icon, show, pageHead, openSheet, closeSheet, persist, toast, speaker } from './ui.js';
-import { plan, buildQueue, planVocab, shuffle, pickDrills, dueDrills, topicProgress, nextTopic, pickConj } from './session.js';
+import { plan, buildQueue, planVocab, shuffle, pickDrills, dueDrills, topicProgress, nextTopic, pickConj, planMexico, examQuestions, groupProgress } from './session.js';
 import { VERBS, TENSES } from './conjugate.js';
 import { start, ruleCard, table } from './play.js';
 
@@ -89,5 +89,25 @@ function allForms(v) {
   openSheet(h('div', { class: 'row between' }, h('div', { class: 'word', lang: 'es' }, v.inf), speaker(v.inf)), h('p', { class: 'soft' }, v.en),
     btn('Write all forms', () => { closeSheet(); startWhole(v); }, 'main'), h('div', { class: 'tables' }, Object.keys(TENSES).map(t => table(v.inf, t))), btn('Close', closeSheet, 'wide'));
 }
+// ---------- México ----------
+const quizItems = list => list.map(q => ({ type: 'quiz', q }));
+export const startExam = () => start(quizItems(examQuestions(app.mexico)), { exam: true, noRepeat: true });
+export function mexico() {
+  const { state, mexico: qs } = app, p = planMexico(state, qs), today = [...p.due.slice(0, 10), ...p.fresh];
+  const groups = [...new Set(qs.map(q => q.group))];
+  const row = g => {
+    const list = qs.filter(q => q.group === g), pct = Math.round(100 * groupProgress(state, list)), fill = h('i');
+    fill.style.width = pct + '%';
+    return h('button', { type: 'button', class: 'item topic', onclick: () => start(quizItems(shuffle(pickDrills(state, list, Date.now(), 8)))) },
+      h('b', { lang: 'es' }, g), h('span', { class: 'soft small' }, `${list.length} questions`), h('div', { class: 'bar', role: 'img', 'aria-label': `${pct}% right` }, fill));
+  };
+  show(...pageHead('México', 'Prep for the naturalisation exam: history, government, geography, culture, food and Mexican Spanish.'),
+    h('section', { class: 'today' }, h('div', { class: 'nums' }, h('div', {}, h('b', {}, p.known), `of ${p.total} questions seen`), h('div', {}, h('b', {}, p.due.length), 'to repeat')),
+      today.length ? btn(`Today: ${today.length} questions`, () => start(quizItems(today)), 'main') : h('p', {}, 'Done for today. Try a practice exam, or a theme below.')),
+    h('p'), btn('Practice exam: 10 questions, 8 to pass', startExam, 'wide'),
+    h('h2', {}, 'Themes'), h('div', { class: 'list' }, groups.map(row)),
+    h('p'), h('p', { class: 'soft small' }, 'The real exam (SRE) has 10 multiple-choice questions on history and culture, and you need 8 right. These questions were written for this app in that style, with facts as of December 2026. Check the official SRE study guide before the exam.'));
+}
+
 export const tile = (name, title, text, done, onclick) => h('button', { type: 'button', class: 'tile' + (done ? ' done' : ''), onclick },
   h('span', { class: 'ic' }, icon(name)), h('span', { class: 'tx' }, h('b', {}, title), h('span', { class: 'soft small' }, text)), h('span', { class: 'go', 'aria-label': done ? 'practised today' : null }, icon(done ? 'check' : 'next')));
